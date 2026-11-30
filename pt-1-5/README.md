@@ -138,7 +138,14 @@ sense errors.
 
 ## Neteja dels recursos
 
+Per la limitació de la SCP descrita a dalt, primer cal esborrar el bucket S3 a
+mà i després destruir la resta:
+
 ```bash
+# 1. Esborrar el bucket (la SCP impedeix que Terraform el llegeixi)
+aws s3api delete-bucket --bucket pt1-5-bucket-822824181089
+
+# 2. Destruir la resta de recursos
 terraform destroy
 ```
 
