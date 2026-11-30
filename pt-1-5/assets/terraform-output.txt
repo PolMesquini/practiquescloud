@@ -1,0 +1,47 @@
+instances = {
+  "private" = [
+    {
+      "id" = "i-00937c4bc7cb77e0c"
+      "private_ip" = "10.0.2.22"
+      "public_ip" = ""
+    },
+    {
+      "id" = "i-000beeea312559277"
+      "private_ip" = "10.0.2.77"
+      "public_ip" = ""
+    },
+    {
+      "id" = "i-0c3849ed69d875da7"
+      "private_ip" = "10.0.3.242"
+      "public_ip" = ""
+    },
+    {
+      "id" = "i-000ae1a09ae86fb25"
+      "private_ip" = "10.0.3.127"
+      "public_ip" = ""
+    },
+  ]
+  "public" = [
+    {
+      "id" = "i-0c66f770df99b05ca"
+      "private_ip" = "10.0.0.240"
+      "public_ip" = "44.212.2.149"
+    },
+    {
+      "id" = "i-0825bb5348149dd18"
+      "private_ip" = "10.0.0.233"
+      "public_ip" = "100.53.90.137"
+    },
+    {
+      "id" = "i-04e2ab88c93917a0f"
+      "private_ip" = "10.0.1.210"
+      "public_ip" = "100.53.176.146"
+    },
+    {
+      "id" = "i-08430c22a02e5e9ac"
+      "private_ip" = "10.0.1.97"
+      "public_ip" = "3.87.92.180"
+    },
+  ]
+}
+s3_bucket_name = "pt1-5-bucket-822824181089"
