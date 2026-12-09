@@ -1,0 +1,14 @@
+==============================================================
+ CONNEXIÓ SSH REAL AL BASTION HOST (pt1-6)
+==============================================================
+
+# 1) Connexió directa amb la clau (sense config):
+$ ssh -i bastion.pem ec2-user@16.146.221.227
+HOSTNAME: ip-10-0-1-94.us-west-2.compute.internal
+WHOAMI: ec2-user
+OS: PRETTY_NAME="Amazon Linux 2023.12.20261204"
+PRIVATE_IP: 10.0.1.94
+
+# 2) Connexió mitjançant ~/.ssh/config (després de setup_ssh.sh):
+$ ssh bastion
+OK via config -> ip-10-0-1-94.us-west-2.compute.internal / ec2-user

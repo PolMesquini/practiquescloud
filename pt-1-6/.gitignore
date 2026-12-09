@@ -1,0 +1,23 @@
+# Terraform: estat local i fitxers generats
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+tfplan
+crash.log
+crash.*.log
+
+# Claus i secrets
+*.pem
+*.key
+terraform.tfvars
+*.auto.tfvars
+
+# Fitxers generats pel desplegament (es regeneren amb terraform apply)
+ssh_config_per_connectar.txt
+
+# Sistema operatiu / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

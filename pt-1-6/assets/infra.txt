@@ -1,0 +1,216 @@
+==============================================================
+ VERIFICACIÓ DE LA INFRAESTRUCTURA (pt1-6) - AWS us-west-2
+==============================================================
+
+### VPC
+--------------------------------------------------
+|                  DescribeVpcs                  |
++--------------+-------+-------------------------+
+|     CIDR     |  DNS  |           Id            |
++--------------+-------+-------------------------+
+|  10.0.0.0/16 |  None |  vpc-080b72ac88a15601e  |
++--------------+-------+-------------------------+
+### SUBNETS
+---------------------------------------------------------
+|                    DescribeSubnets                    |
++------------+---------------+--------------------------+
+|     AZ     |     CIDR      |          Name            |
++------------+---------------+--------------------------+
+|  us-west-2b|  10.0.3.0/24  |  pt1-6-private-subnet-2  |
+|  us-west-2a|  10.0.2.0/24  |  pt1-6-private-subnet-1  |
+|  us-west-2a|  10.0.1.0/24  |  pt1-6-public-subnet     |
++------------+---------------+--------------------------+
+### ROUTE TABLES + RUTES
+[
+    {
+        "Name": "pt1-6-private-rt",
+        "Routes": [
+            {
+                "Dest": "10.0.0.0/16",
+                "Target": "local"
+            },
+            {
+                "Dest": "0.0.0.0/0",
+                "Target": "nat-0597aba5d1ef97c7a"
+            }
+        ]
+    },
+    {
+        "Name": null,
+        "Routes": [
+            {
+                "Dest": "10.0.0.0/16",
+                "Target": "local"
+            }
+        ]
+    },
+    {
+        "Name": "pt1-6-public-rt",
+        "Routes": [
+            {
+                "Dest": "10.0.0.0/16",
+                "Target": "local"
+            },
+            {
+                "Dest": "0.0.0.0/0",
+                "Target": "igw-041d866a75703db87"
+            }
+        ]
+    }
+]
+### INTERNET GATEWAY
+igw-041d866a75703db87
+### NAT GATEWAY
+------------------------------------------
+|           DescribeNatGateways          |
++-----------+----------------------------+
+|  Id       |  nat-0597aba5d1ef97c7a     |
+|  PublicIp |  52.37.3.92                |
+|  State    |  available                 |
+|  Subnet   |  subnet-022ff6d7ea8653244  |
++-----------+----------------------------+
+### EIPs
+-----------------------------------------------------------------------
+|                          DescribeAddresses                          |
++----------------------------+------------------+---------------------+
+|            Assoc           |    PublicIp      |         Tag         |
++----------------------------+------------------+---------------------+
+|  eipassoc-0eca3e655493a8f5b|  16.146.221.227  |  pt1-6-bastion-eip  |
+|  eipassoc-0201dbb5d7d75e82d|  52.37.3.92      |  pt1-6-nat-eip      |
++----------------------------+------------------+---------------------+
+### SECURITY GROUPS (regles)
+[
+    {
+        "Name": "pt1-6-private-sg",
+        "Ingress": [
+            {
+                "IpProtocol": "tcp",
+                "FromPort": 22,
+                "ToPort": 22,
+                "UserIdGroupPairs": [
+                    {
+                        "Description": "SSH des del bastio",
+                        "UserId": "822824181089",
+                        "GroupId": "sg-0f671c98f358bf75f"
+                    },
+                    {
+                        "Description": "SSH entre instancies privades",
+                        "UserId": "822824181089",
+                        "GroupId": "sg-0b82048519bccdc2e"
+                    }
+                ],
+                "IpRanges": [],
+                "Ipv6Ranges": [],
+                "PrefixListIds": []
+            }
+        ],
+        "Egress": [
+            {
+                "IpProtocol": "-1",
+                "UserIdGroupPairs": [],
+                "IpRanges": [
+                    {
+                        "Description": "Sortida a Internet a traves del NAT Gateway",
+                        "CidrIp": "0.0.0.0/0"
+                    }
+                ],
+                "Ipv6Ranges": [],
+                "PrefixListIds": []
+            }
+        ]
+    },
+    {
+        "Name": "default",
+        "Ingress": [
+            {
+                "IpProtocol": "-1",
+                "UserIdGroupPairs": [
+                    {
+                        "UserId": "822824181089",
+                        "GroupId": "sg-0c4472bf9305e2e97"
+                    }
+                ],
+                "IpRanges": [],
+                "Ipv6Ranges": [],
+                "PrefixListIds": []
+            }
+        ],
+        "Egress": [
+            {
+                "IpProtocol": "-1",
+                "UserIdGroupPairs": [],
+                "IpRanges": [
+                    {
+                        "CidrIp": "0.0.0.0/0"
+                    }
+                ],
+                "Ipv6Ranges": [],
+                "PrefixListIds": []
+            }
+        ]
+    },
+    {
+        "Name": "pt1-6-bastion-sg",
+        "Ingress": [
+            {
+                "IpProtocol": "tcp",
+                "FromPort": 22,
+                "ToPort": 22,
+                "UserIdGroupPairs": [],
+                "IpRanges": [
+                    {
+                        "Description": "SSH des de la IP permesa",
+                        "CidrIp": "81.42.248.211/32"
+                    },
+                    {
+                        "CidrIp": "88.30.52.255/32"
+                    }
+                ],
+                "Ipv6Ranges": [],
+                "PrefixListIds": []
+            }
+        ],
+        "Egress": [
+            {
+                "IpProtocol": "tcp",
+                "FromPort": 22,
+                "ToPort": 22,
+                "UserIdGroupPairs": [],
+                "IpRanges": [
+                    {
+                        "Description": "SSH cap a les instancies privades",
+                        "CidrIp": "10.0.2.0/24"
+                    },
+                    {
+                        "Description": "SSH cap a les instancies privades",
+                        "CidrIp": "10.0.3.0/24"
+                    }
+                ],
+                "Ipv6Ranges": [],
+                "PrefixListIds": []
+            }
+        ]
+    }
+]
+### KEY PAIRS
+pt1-6-bastion	pt1-6-private-2	pt1-6-private-1
+### BUCKET S3
+---------------------------
+|      ListObjectsV2      |
++----------------+--------+
+|       Key      | Size   |
++----------------+--------+
+|  bastion.pub   |  725   |
+|  private-1.pub |  725   |
+|  private-2.pub |  725   |
++----------------+--------+
+### INSTÀNCIES EC2 (actual)
+------------------------------------------------------------------
+|                        DescribeInstances                       |
++------------------+------------+------------------+-------------+
+|       Name       | PrivateIp  |    PublicIp      |    State    |
++------------------+------------+------------------+-------------+
+|  pt1-6-private-2 |  None      |  None            |  terminated |
+|  pt1-6-bastion   |  10.0.1.94 |  16.146.221.227  |  running    |
+|  pt1-6-private-1 |  None      |  None            |  terminated |
++------------------+------------+------------------+-------------+
