@@ -1,5 +1,0 @@
-✅ Clau moguda a /home/pme3192/.ssh/bastion.pem (permisos 400)
-✅ Clau moguda a /home/pme3192/.ssh/private-1.pem (permisos 400)
-✅ Clau moguda a /home/pme3192/.ssh/private-2.pem (permisos 400)
-✅ Configuració SSH actualitzada a /home/pme3192/.ssh/config
-✅ Configuració local completada. Prova: ssh bastion / ssh private-1

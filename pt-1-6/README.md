@@ -56,7 +56,8 @@ formada per:
 ```text
 practiquescloud/
 └── pt-1-6/
-    ├── assets/                      # Evidències (outputs reals de verificació)
+    ├── assets/
+    │   └── screenshots/             # Captures de pantalla (PNG) de verificació
     ├── README.md
     ├── main.tf                      # Recursos (VPC, subxarxes, NAT, EC2, SG, claus, S3)
     ├── variables.tf                 # Variables tipades amb descripció
@@ -167,48 +168,61 @@ instància privada amb `ProxyJump bastion` i la ruta a `~/.ssh/private-N.pem`.
 terraform destroy -var="private_instance_count=2"
 ```
 
-## Verificació (captures reals)
+## Verificació (captures de pantalla reals)
 
-Evidències guardades a la carpeta `assets/`:
+Totes les captures estan a la carpeta `assets/screenshots/` (PNG):
 
-| Fitxer | Contingut |
-|---|---|
-| `assets/terraform-plan.txt` | Sortida de `terraform plan` (35 recursos) |
-| `assets/terraform-apply.txt` | Sortida de `terraform apply` |
-| `assets/infra.txt` | VPC, subxarxes, rutes, NAT, EIPs, Security Groups, claus, bucket S3 i instàncies |
-| `assets/setup_ssh-output.txt` | Sortida de `setup_ssh.sh` |
-| `assets/ssh-bastion.txt` | Connexió SSH real al bastió |
+| # | Captura | Què mostra |
+|---|---|---|
+| 01 | `01-terraform-init.png` | `terraform init` (descarrega dels proveïdors) |
+| 02 | `02-terraform-validate.png` | `terraform validate` (configuració vàlida) |
+| 03 | `03-terraform-plan.png` | `terraform plan` → **35 recursos a crear** |
+| 04 | `04-terraform-apply.png` | `terraform apply` (creació de recursos) |
+| 05 | `05-terraform-output.png` | `terraform output` (EIP del bastió + bucket S3) |
+| 06 | `06-setup-ssh.png` | `./setup_ssh.sh` (mou les claus i actualitza `~/.ssh/config`) |
+| 07 | `07-ssh-bastion.png` | **Connexió SSH real al Bastion Host** |
+| 08 | `08-ssh-config.png` | Contingut de `ssh_config_per_connectar.txt` (blocs `Host` + `ProxyJump`) |
+| 09 | `09-ssh-private-proxyjump.png` | **ProxyJump real** a `private-1` a través del bastió (debug SSH) |
+| 10 | `10-aws-instances.png` | `aws ec2 describe-instances` (bastió en execució + privades) |
+| 11 | `11-aws-subnets-routes.png` | Subxarxes (CIDR + AZ) i taules de rutes |
+| 12 | `12-aws-keys-s3-nat.png` | Key pairs, objectes del bucket S3 i NAT Gateway |
+| 13 | `13-terraform-destroy.png` | `terraform destroy` → **32 recursos destruïts** |
 
-Exemple de connexió SSH real al bastió:
+Exemple de la connexió SSH real al bastió (captura 07):
 
 ```text
-$ ssh -i bastion.pem ec2-user@16.146.221.227
-HOSTNAME: ip-10-0-1-94.us-west-2.compute.internal
+$ ssh bastion
+HOSTNAME: ip-10-0-1-82.us-west-2.compute.internal
 WHOAMI: ec2-user
 OS: PRETTY_NAME="Amazon Linux 2023.12.20261204"
-PRIVATE_IP: 10.0.1.94
+PRIVATE_IP: 10.0.1.82
 ```
 
-Exemple del fitxer generat `ssh_config_per_connectar.txt`:
+Exemple del fitxer generat `ssh_config_per_connectar.txt` (captura 08):
 
 ```text
 Host bastion
-    HostName 16.146.221.227
+    HostName 54.245.143.55
     User ec2-user
     IdentityFile ~/.ssh/bastion.pem
 
 Host private-1
-    HostName 10.0.2.58
+    HostName 10.0.2.4
     User ec2-user
     IdentityFile ~/.ssh/private-1.pem
     ProxyJump bastion
 
 Host private-2
-    HostName 10.0.3.200
+    HostName 10.0.3.113
     User ec2-user
     IdentityFile ~/.ssh/private-2.pem
     ProxyJump bastion
 ```
+
+A la captura 09 es veu el **ProxyJump en acció**: SSH aplica la configuració
+(`Setting implicit ProxyCommand from ProxyJump: ssh -W '[%h]:%p' bastion`),
+es connecta primer al bastió (`Connecting to 54.245.143.55 port 22`) i després
+obre el túnel cap a la privada (`channel_connect_stdio_fwd: 10.0.2.4:22`).
 
 ## Notes de l'entorn de laboratori (AWS Academy / voclabs)
 
