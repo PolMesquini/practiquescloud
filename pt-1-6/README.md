@@ -177,6 +177,60 @@ executant els comandaments, desades a `assets/screenshots/` (PNG):
 | 11 | `11-aws-subnets-routes.png` | Subxarxes (CIDR + AZ) i taules de rutes (pública→IGW, privada→NAT) |
 | 12 | `12-aws-keys-s3-nat.png` | Key pairs, objectes del bucket S3 i NAT Gateway |
 
+### Desplegament amb Terraform
+
+**01 · `terraform init`** — descarrega dels proveïdors (`aws`, `tls`, `local`):
+
+![terraform init](assets/screenshots/01-terraform-init.png)
+
+**02 · `terraform validate`** — la configuració és vàlida:
+
+![terraform validate](assets/screenshots/02-terraform-validate.png)
+
+**03 · `terraform plan`** — 35 recursos a crear:
+
+![terraform plan](assets/screenshots/03-terraform-plan.png)
+
+**04 · `terraform apply -auto-approve`** — creació de la infraestructura:
+
+![terraform apply](assets/screenshots/04-terraform-apply.png)
+
+**05 · `terraform output`** — EIP del bastió + bucket S3:
+
+![terraform output](assets/screenshots/05-terraform-output.png)
+
+### Configuració i connexió SSH
+
+**06 · `./setup_ssh.sh`** — mou les claus `.pem` i actualitza `~/.ssh/config`:
+
+![setup_ssh.sh](assets/screenshots/06-setup-ssh.png)
+
+**07 · `ssh bastion`** — connexió SSH real al Bastion Host:
+
+![ssh bastion](assets/screenshots/07-ssh-bastion.png)
+
+**08 · configuració SSH generada** — `ssh_config_per_connectar.txt` i bloc `~/.ssh/config`:
+
+![ssh config](assets/screenshots/08-ssh-config.png)
+
+**09 · `ssh -v private-1` (ProxyJump)** — salta pel bastió cap a la privada:
+
+![ssh private proxyjump](assets/screenshots/09-ssh-private-proxyjump.png)
+
+### Verificació a AWS
+
+**10 · `aws ec2 describe-instances`** — bastió en execució + privades:
+
+![aws instances](assets/screenshots/10-aws-instances.png)
+
+**11 · subxarxes i taules de rutes** — pública→IGW, privada→NAT:
+
+![aws subnets routes](assets/screenshots/11-aws-subnets-routes.png)
+
+**12 · key pairs, bucket S3 i NAT Gateway**:
+
+![aws keys s3 nat](assets/screenshots/12-aws-keys-s3-nat.png)
+
 Exemple real de la connexió SSH al bastió (captura 07):
 
 ```text
