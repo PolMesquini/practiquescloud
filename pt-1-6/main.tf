@@ -287,6 +287,13 @@ resource "aws_instance" "private" {
   vpc_security_group_ids      = [aws_security_group.private.id]
   associate_public_ip_address = false
 
+  # NOTA D'ENTORN: en aquest laboratori (AWS Academy / voclabs) un procés
+  # automàtic acaba les instàncies "addicionals" pocs segons després de
+  # llançar-les. Forcem que el bastió es creï primer perquè sigui la instància
+  # "principal" que es conserva, i així la seva Elastic IP (aws_eip_association)
+  # es pugui assignar correctament.
+  depends_on = [aws_instance.bastion]
+
   tags = {
     Name = "${var.project_name}-private-${count.index + 1}"
   }
@@ -314,6 +321,7 @@ resource "terraform_data" "s3_bucket" {
 
   provisioner "local-exec" {
     command = <<-EOT
+      export PATH="$HOME/.local/bin:$HOME/bin:/usr/local/bin:$PATH"
       if aws s3api head-bucket --bucket "${local.s3_bucket_name}" 2>/dev/null; then
         echo "Bucket ${local.s3_bucket_name} ja existeix"
       else
@@ -328,6 +336,7 @@ resource "terraform_data" "s3_bucket" {
   provisioner "local-exec" {
     when    = destroy
     command = <<-EOT
+      export PATH="$HOME/.local/bin:$HOME/bin:/usr/local/bin:$PATH"
       aws s3 rm "s3://${self.triggers_replace.bucket}" --recursive 2>/dev/null || true
       aws s3api delete-bucket --bucket "${self.triggers_replace.bucket}" --region "${self.triggers_replace.region}" 2>/dev/null || true
     EOT

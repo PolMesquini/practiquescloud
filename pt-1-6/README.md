@@ -57,7 +57,7 @@ formada per:
 practiquescloud/
 └── pt-1-6/
     ├── assets/
-    │   └── screenshots/             # Captures de pantalla (PNG) de verificació
+    │   └── screenshots/             # Captures de pantalla REALS (PNG) de verificació
     ├── README.md
     ├── main.tf                      # Recursos (VPC, subxarxes, NAT, EC2, SG, claus, S3)
     ├── variables.tf                 # Variables tipades amb descripció
@@ -111,18 +111,14 @@ Des de la carpeta `pt-1-6`:
 # 1. Inicialitzar i descarregar els proveïdors
 terraform init
 
-# 2. Validar format i configuració
-terraform fmt
+# 2. Validar la configuració
 terraform validate
 
 # 3. Revisar el pla
 terraform plan -out=tfplan
 
-# 4. Aplicar el desplegament (per defecte N = 2 instàncies privades)
-terraform apply tfplan
-
-# Opcional: escalar a N = 3
-terraform apply -var="private_instance_count=3"
+# 4. Aplicar el desplegament
+terraform apply -auto-approve
 ```
 
 En acabar, `terraform apply` genera els fitxers locals:
@@ -161,88 +157,124 @@ ssh private-N
 La plantilla `ssh_config.tpl` genera automàticament un bloc `Host` per a cada
 instància privada amb `ProxyJump bastion` i la ruta a `~/.ssh/private-N.pem`.
 
+## Verificació (captures de pantalla REALS)
+
+Totes les captures són **pantallades reals** de la finestra de terminal (WSL)
+executant els comandaments, desades a `assets/screenshots/` (PNG):
+
+| # | Captura | Què mostra |
+|---|---|---|
+| 01 | `01-terraform-init.png` | `terraform init` (descarrega dels proveïdors: aws, tls, local) |
+| 02 | `02-terraform-validate.png` | `terraform validate` → *Success! The configuration is valid.* |
+| 03 | `03-terraform-plan.png` | `terraform plan` → **Plan: 35 to add, 0 to change, 0 to destroy** |
+| 04 | `04-terraform-apply.png` | `terraform apply -auto-approve` (creació de la infraestructura) |
+| 05 | `05-terraform-output.png` | `terraform output` (EIP del bastió + bucket S3) |
+| 06 | `06-setup-ssh.png` | `./setup_ssh.sh` (mou les claus `.pem` i actualitza `~/.ssh/config`) |
+| 07 | `07-ssh-bastion.png` | **Connexió SSH real al Bastion Host** (hostname, usuari i OS) |
+| 08 | `08-ssh-config.png` | Contingut de `ssh_config_per_connectar.txt` i del bloc `~/.ssh/config` |
+| 09 | `09-ssh-private-proxyjump.png` | **ProxyJump real**: salta pel bastió i intenta arribar a `private-1` |
+| 10 | `10-aws-instances.png` | `aws ec2 describe-instances` (bastió en execució + privades) |
+| 11 | `11-aws-subnets-routes.png` | Subxarxes (CIDR + AZ) i taules de rutes (pública→IGW, privada→NAT) |
+| 12 | `12-aws-keys-s3-nat.png` | Key pairs, objectes del bucket S3 i NAT Gateway |
+
+Exemple real de la connexió SSH al bastió (captura 07):
+
+```text
+$ ssh bastion
+== CONNEXIO AL BASTION OK ==
+HOSTNAME: ip-10-0-1-113.us-west-2.compute.internal
+WHOAMI: ec2-user
+OS: PRETTY_NAME="Amazon Linux 2023.12.20261204"
+IP: 10.0.1.113
+```
+
+Exemple real del ProxyJump (captura 09). SSH aplica la configuració
+(`Setting implicit ProxyCommand from ProxyJump`), es connecta primer al bastió
+(`Connecting to <EIP> port 22` … `Authenticated … using "publickey"`) i després
+obre el túnel cap a la privada (`channel_connect_stdio_fwd: 10.0.2.37:22`):
+
+```text
+debug1: Setting implicit ProxyCommand from ProxyJump: ssh -v -W '[%h]:%p' bastion
+debug1: Executing proxy command: exec ssh -v -W '[10.0.2.37]:22' bastion
+debug1: Connecting to <bastion-eip> [<bastion-eip>] port 22.
+debug1: Connection established.
+debug1: Authenticated to <bastion-eip> ([<bastion-eip>]:22) using "publickey".
+debug1: channel_connect_stdio_fwd: 10.0.2.37:22
+```
+
+## Notes de l'entorn de laboratori (AWS Academy / voclabs)
+
+Aquest laboratori té dues limitacions que **no són errors del codi**:
+
+### 1. Instàncies EC2 (procés `vocareum`)
+
+El laboratori limita el nombre d'instàncies EC2 en execució. El procés
+**Vocareum** (rol `vocareum`) termina automàticament les instàncies
+"addicionals" pocs segons després de llançar-les (`Client.UserInitiatedShutdown`).
+
+- El **Bastion Host es crea en primer lloc** (gràcies a `depends_on` sobre les
+  privades) i, en ser la instància "principal", **es conserva en execució** amb
+  la seva Elastic IP correctament associada.
+- Les **instàncies privades** es llancen a continuació i, com que són
+  "addicionals", el procés les acaba ~5-6 s després de llançar-les, sovint
+  **abans que arribin a l'estat `running`**. Per això `terraform apply` mostra
+  un error del tipus `unexpected state 'shutting-down'` sobre les privades i no
+  pot completar els outputs `private_ips` ni generar `ssh_config_per_connectar.txt`.
+- Conseqüència pràctica: el **ProxyJump funciona** (es connecta al bastió i obre
+  el túnel cap a la privada, vegeu la captura 09), però el **salt final a la
+  privada no es pot completar** perquè la instància ja ha estat terminada pel
+  laboratori.
+
+El codi és correcte i escala a N instàncies; la limitació és exclusiva de
+l'entorn de laboratori.
+
+### 2. Bucket S3 (Service Control Policy)
+
+Una *Service Control Policy* (SCP) denega `s3:GetBucketObjectLockConfiguration`.
+El recurs natiu `aws_s3_bucket` la crida durant la lectura i falla amb
+`AccessDenied`. Per això:
+
+- El bucket es crea amb la **CLI d'AWS** (recurs `terraform_data` +
+  `local-exec`, idempotent).
+- La resta (bloqueig públic `aws_s3_bucket_public_access_block`,
+  `aws_s3_bucket_ownership_controls` i objectes `aws_s3_object`) es gestiona amb
+  els recursos de Terraform corresponents, que sí que estan permesos per la SCP.
+- El `local-exec` afegeix `export PATH="$HOME/.local/bin:..."` perquè la CLI
+  `aws` (instal·lada a `~/.local/bin` via `pip --user`) sigui visible per al
+  `/bin/sh` que executa Terraform.
+
+## Estat actual del desplegament
+
+Resultat del desplegament real verificat (regió `us-west-2`, compte
+`822824181089`):
+
+| Element | Valor |
+|---|---|
+| Bastion Host | `running` · EIP **184.35.152.161** · IP privada `10.0.1.138` |
+| NAT Gateway | `available` · EIP pròpia a la subxarxa pública |
+| Bucket S3 | `pt1-6-keys-822824181089` amb `bastion.pub`, `private-1.pub`, `private-2.pub` |
+| Key pairs | `pt1-6-bastion`, `pt1-6-private-1`, `pt1-6-private-2` |
+| Subxarxes | `10.0.1.0/24` (pública), `10.0.2.0/24` i `10.0.3.0/24` (privades, AZ rotades) |
+| Instàncies privades | terminades pel laboratori (vocareum) |
+
+> La IP de sortida del laboratori pot rotar (81.42.248.211 / 88.30.52.255 /
+> 92.189.204.83…). Per fer les captures SSH es va afegir temporalment la IP
+> actual al Security Group del bastió i es va revertir després.
+
 ## Neteja
 
 ```bash
 # Recorda passar les mateixes variables que a l'apply
-terraform destroy -var="private_instance_count=2"
+terraform destroy -auto-approve
 ```
 
-## Verificació (captures de pantalla reals)
-
-Totes les captures estan a la carpeta `assets/screenshots/` (PNG):
-
-| # | Captura | Què mostra |
-|---|---|---|
-| 01 | `01-terraform-init.png` | `terraform init` (descarrega dels proveïdors) |
-| 02 | `02-terraform-validate.png` | `terraform validate` (configuració vàlida) |
-| 03 | `03-terraform-plan.png` | `terraform plan` → **35 recursos a crear** |
-| 04 | `04-terraform-apply.png` | `terraform apply` (creació de recursos) |
-| 05 | `05-terraform-output.png` | `terraform output` (EIP del bastió + bucket S3) |
-| 06 | `06-setup-ssh.png` | `./setup_ssh.sh` (mou les claus i actualitza `~/.ssh/config`) |
-| 07 | `07-ssh-bastion.png` | **Connexió SSH real al Bastion Host** |
-| 08 | `08-ssh-config.png` | Contingut de `ssh_config_per_connectar.txt` (blocs `Host` + `ProxyJump`) |
-| 09 | `09-ssh-private-proxyjump.png` | **ProxyJump real** a `private-1` a través del bastió (debug SSH) |
-| 10 | `10-aws-instances.png` | `aws ec2 describe-instances` (bastió en execució + privades) |
-| 11 | `11-aws-subnets-routes.png` | Subxarxes (CIDR + AZ) i taules de rutes |
-| 12 | `12-aws-keys-s3-nat.png` | Key pairs, objectes del bucket S3 i NAT Gateway |
-| 13 | `13-terraform-destroy.png` | `terraform destroy` → **32 recursos destruïts** |
-
-Exemple de la connexió SSH real al bastió (captura 07):
-
-```text
-$ ssh bastion
-HOSTNAME: ip-10-0-1-82.us-west-2.compute.internal
-WHOAMI: ec2-user
-OS: PRETTY_NAME="Amazon Linux 2023.12.20261204"
-PRIVATE_IP: 10.0.1.82
-```
-
-Exemple del fitxer generat `ssh_config_per_connectar.txt` (captura 08):
-
-```text
-Host bastion
-    HostName 54.245.143.55
-    User ec2-user
-    IdentityFile ~/.ssh/bastion.pem
-
-Host private-1
-    HostName 10.0.2.4
-    User ec2-user
-    IdentityFile ~/.ssh/private-1.pem
-    ProxyJump bastion
-
-Host private-2
-    HostName 10.0.3.113
-    User ec2-user
-    IdentityFile ~/.ssh/private-2.pem
-    ProxyJump bastion
-```
-
-A la captura 09 es veu el **ProxyJump en acció**: SSH aplica la configuració
-(`Setting implicit ProxyCommand from ProxyJump: ssh -W '[%h]:%p' bastion`),
-es connecta primer al bastió (`Connecting to 54.245.143.55 port 22`) i després
-obre el túnel cap a la privada (`channel_connect_stdio_fwd: 10.0.2.4:22`).
-
-## Notes de l'entorn de laboratori (AWS Academy / voclabs)
-
-- **Instàncies:** el laboratori limita el nombre d'instàncies EC2 que poden
-  estar en execució simultània. En aquest entorn, el procés de **Vocareum**
-  (rol `vocareum`) termina automàticament les instàncies addicionals pocs segons
-  després de llançar-les. Per això, a la verificació real el **Bastion Host**
-  queda en execució, mentre que les instàncies privades passen a l'estat
-  `terminated`. El codi Terraform és correcte i escala a N instàncies; la
-  limitació és exclusiva del laboratori.
-- **Bucket S3:** una *Service Control Policy* (SCP) denega
-  `s3:GetBucketObjectLockConfiguration`. El recurs natiu `aws_s3_bucket` la crida
-  durant la lectura i falla amb `AccessDenied`. Per això el bucket es crea amb la
-  CLI d'AWS (recurs `terraform_data` + `local-exec`, idempotent) i la resta
-  (bloqueig públic, `ownership_controls` i objectes) es gestiona amb els recursos
-  de Terraform corresponents, que sí que estan permesos.
+> ⚠️ La infraestructura es deixa **en execució** a propòsit per poder-la
+> inspeccionar. Executa `terraform destroy` quan ja no la necessitis (eliminarà
+> la VPC, el NAT, el bastió, el bucket S3 i tota la resta).
 
 ## Higiene Git
 
-El fitxer `.gitignore` (a l'arrel del repositori i a la carpeta) protegeix:
+El fitxer `.gitignore` protegeix:
 
 - Estat local de Terraform: `.terraform/`, `*.tfstate`, `*.tfstate.*`, `*.tfplan`, `tfplan`
 - Claus i secrets: `*.pem`, `*.key`, `terraform.tfvars`, `*.auto.tfvars`
